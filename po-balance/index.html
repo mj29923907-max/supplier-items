@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PO 잔량 계산기</title>
+<meta name="claude:search" content="A purchase-order balance calculator. Paste an open PO list and one or more shipment invoices (air or vessel); it matches lines by PO number and part, then builds a balance table with open quantity, each shipment and remaining quantity, flags over-shipment, and copies the table for an email. Like a PO open-balance or backlog sheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a purchasing clerk's balance sheet, exact and quiet
+   IDEA the PO open-balance sheet sent to the Thai plant, built automatically
+   PICTURE the balance table itself, large, with a remaining bar per PO
+   COLOUR white ground, ink #14110f, ultramarine #1d2bd8 lead, red for over-shipment
+   TYPE Noto Sans KR + Inter figures
+   LAYOUT laptop: inputs left 36%, result right (sticky); phone: result first, inputs below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf4);--mute:light-dark(#5d6068,#9c9fb0);--line:light-dark(#e3e4ea,#262838);--soft:light-dark(#f2f3fb,#151729);--blue:light-dark(#1d2bd8,#8a93ff);--red:light-dark(#c8231b,#ff7a70);--redbg:light-dark(#fdecea,#3a1513);--ok:light-dark(#1f7a3e,#6fd394)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+header.band{background:var(--blue);color:#fff;padding-bottom:22px}
+header h1{font:700 clamp(28px,4vw,40px)/1.1 "Noto Sans KR",Inter,sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+header p{margin:0;max-width:70ch;opacity:.9}
+.wrap{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1000px){.wrap{grid-template-columns:minmax(0,36fr) minmax(0,64fr)}.out{position:sticky;top:16px;align-self:start}.inp{order:0}.out{order:1}}
+@media(max-width:999px){.out{order:0}.inp{order:1}}
+h2{font:700 20px/1.3 "Noto Sans KR",sans-serif;margin:0 0 10px}
+h3{font:600 16px/1.3 "Noto Sans KR",sans-serif;margin:0}
+.panel{border:1px solid var(--line);border-radius:10px;padding:16px;background:var(--bg);margin-bottom:16px}
+.hint{color:var(--mute);font-size:14px;margin:4px 0 10px}
+textarea,input{font:15px/1.45 Inter,"Noto Sans KR",monospace;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%}
+textarea{min-height:130px;resize:vertical;font-size:14px;white-space:pre;overflow-x:auto}
+input{font-size:16px;min-height:44px}
+textarea:focus,input:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+button{font:600 15px "Noto Sans KR",Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--blue);background:var(--bg);color:var(--blue);cursor:pointer}
+button.pri{background:var(--blue);color:#fff}
+button.x{border-color:var(--line);color:var(--mute);min-height:36px;padding:0 10px}
+button:hover{filter:brightness(1.08)}
+.shiphead{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.shiphead input{flex:1}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px;margin-bottom:14px}
+.fig1{background:var(--soft);border-radius:10px;padding:10px 12px}
+.fig1 b{display:block;font:700 clamp(22px,3vw,30px)/1.1 Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.fig1 span{font-size:13px;color:var(--mute)}
+.fig1.warn b{color:var(--red)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th{font-weight:600;color:var(--mute);font-size:13px;vertical-align:bottom;white-space:normal;min-width:5.5em}
+th:first-child,td:first-child,th.l,td.l{text-align:left}
+td.po{font-weight:600}
+tr.grp td{background:var(--soft);font-weight:700;text-align:left;color:var(--blue)}
+tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+td.over{color:var(--red);background:var(--redbg);font-weight:700}
+.bar{height:6px;border-radius:3px;background:var(--line);margin-top:4px;min-width:60px}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--blue)}
+.msg{margin:12px 0 0;padding:10px 12px;border-radius:8px;font-size:14px}
+.msg.bad{background:var(--redbg);color:var(--red)}
+.msg.info{background:var(--soft);color:var(--mute)}
+.msg.good{background:var(--soft);color:var(--ok)}
+details summary{cursor:pointer;color:var(--mute);font-size:14px;margin-top:10px}
+details li{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.sample{font-size:13px;color:var(--mute);margin:8px 0 0}
+#toast{min-height:1.4em;font-size:14px;color:var(--ok)}
+</style>
+</head>
+<body>
+<header class="band">
+<h1>PO 잔량 계산기</h1>
+<p>미결 PO 목록과 출하 인보이스(에어·선박)를 붙여넣으면 PO별 잔량표를 만들고, 초과 출하를 표시합니다.</p>
+</header>
+
+<main class="band wrap">
+<section class="out" aria-label="결과">
+<h2>PO 잔량표</h2>
+<div class="figs" id="figs"></div>
+<div class="scroll"><table id="tbl"></table></div>
+<div id="warns"></div>
+<div class="row" style="margin-top:14px">
+<button class="pri" id="copyMail">메일용으로 복사</button>
+<button id="copyTsv">엑셀용으로 복사</button>
+<span id="toast" role="status"></span>
+</div>
+<div class="panel" style="margin-top:18px">
+<h3>추가 요청 가능 수량 확인</h3>
+<p class="hint">태국에서 에어 요청이 들어오면 품목과 수량을 넣어 PO 잔량으로 충당되는지 확인합니다.</p>
+<div class="row">
+<input id="rqPart" placeholder="품목 (예: ABC100-03 RED)" style="flex:2 1 14em">
+<input id="rqQty" placeholder="수량" inputmode="numeric" style="flex:1 1 7em">
+</div>
+<div id="rqOut"></div>
+</div>
+<details id="unm"><summary>매칭되지 않은 인보이스 줄</summary><ul id="unmList"></ul></details>
+</section>
+
+<section class="inp" aria-label="입력">
+<div class="panel">
+<h3>1. 미결 PO 목록</h3>
+<p class="hint">엑셀이나 메일 표에서 복사해 붙여넣으세요. 머리글(PO No, Item name, Open Bal / Confirm Qty)이 있으면 그 열을 쓰고, 없으면 PO 번호·품목·마지막 숫자를 수량으로 읽습니다.</p>
+<textarea id="poText" spellcheck="false" aria-label="미결 PO 목록"></textarea>
+</div>
+<div id="ships"></div>
+<div class="row">
+<button id="addShip">+ 출하 추가</button>
+<button class="x" id="reset">예시로 되돌리기</button>
+</div>
+<p class="sample">처음 열면 가상의 예시 데이터가 들어 있습니다. 마지막 에어 건은 인보이스 PDF 텍스트를 붙여넣은 형식의 예시입니다.</p>
+</section>
+</main>
+
+<script>
+{
+const SAMPLE={
+po:"PO No\tItem name\tOpen Bal.\nF1DTP260105-001\tABC100-03 RED (SAMPLE)\t20,000\nF1DTP260112-002\tABC100-03 RED (SAMPLE)\t30,000\nF1DTP260119-003\tABC100-03 RED (SAMPLE)\t40,000\nF1DTP260112-004\tXYZ-05P WHT (SAMPLE)\t10,000",
+ships:[
+{label:"AIR ETD 05-Feb",text:"F1DTP260105-001\tABC100-03 RED\t12,000\nF1DTP260112-004\tXYZ-05P WHT\t4,000"},
+{label:"Vessel ETD 07-Feb",text:"F1DTP260105-001\tABC100-03 RED\t8,000\nF1DTP260112-002\tABC100-03 RED\t15,000\nF1DTP260112-004\tXYZ-05P WHT\t7,000"},
+{label:"AIR ETD 09-Feb",text:"1 KG 1 F1DTP260112-002 5,000 ABC100-03(RED) HOUSING 1.00 $10.00 $0.00200 PCS\n2 KG 1 F1DTP260130-009 3,000 QRS-02 BLK TERMINAL 0.50 $3.00 $0.00100 PCS\n3 KG 1 NCV 1,000 XYZ-05P WHT HOUSING 0.20 $0.10 $0.00010 PCS\nINVOICE & PACKING LIST\nF1DAE260209-ADT(D)"}
+]};
+const KEY="po-balance-v1";
+const PO_RE=/F\d[A-Z]{2,4}\d{6}-\d{3}/;
+const COLORS=new Set("RED BLK BLU WHT YEL GRN BRN GRY GRAY ORG ORN NAT CLR PNK VIO BLACK WHITE BLUE RED GREEN YELLOW NATURAL IVY IVR".split(" "));
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=s=>Number(String(s).replace(/,/g,""));
+const isNum=s=>/^-?[\d,]+(\.\d+)?$/.test(String(s).trim());
+const fmt=n=>n===0?"-":n.toLocaleString("en-US");
+const letters=s=>(s.match(/[A-Za-z]/g)||[]).length;
+
+function partKey(s){
+  const t=String(s||"").toUpperCase().replace(/\(([A-Z]+)\)/g," $1 ").split(/\s+/).filter(Boolean);
+  if(!t.length)return{base:"",color:""};
+  return{base:t[0].replace(/[^A-Z0-9\-\.#\*\/]/g,""),color:t.slice(1).find(x=>COLORS.has(x))||""};
+}
+const cells=l=>l.includes("\t")?l.split("\t").map(c=>c.trim()):l.trim().split(/\s{2,}/);
+
+function parsePO(text){
+  const lines=text.split(/\r?\n/).filter(l=>l.trim());
+  let hi=null,rows=[];
+  for(const l of lines){
+    const c=cells(l);
+    if(!PO_RE.test(l)){
+      const low=c.map(x=>x.toLowerCase());
+      if(low.some(x=>/po|pur ?no|발주|주문/.test(x))){
+        hi={po:low.findIndex(x=>/^(po|pur ?no|po no\.?|발주번호|주문번호)/.test(x)),
+            part:low.findIndex(x=>/item name|part|품목|품명|description/.test(x)),
+            qty:low.findIndex(x=>/open ?bal|confirm ?qty|잔량|미납/.test(x))};
+        if(hi.qty<0)hi.qty=low.findIndex(x=>/qty|수량/.test(x));
+      }
+      continue;
+    }
+    const po=l.match(PO_RE)[0];
+    let part="",qty=NaN;
+    if(hi&&hi.qty>=0&&c[hi.qty]!==undefined&&isNum(c[hi.qty]))qty=num(c[hi.qty]);
+    if(hi&&hi.part>=0&&c[hi.part])part=c[hi.part];
+    if(isNaN(qty)){const ns=c.filter(isNum);if(ns.length)qty=num(ns[ns.length-1]);}
+    if(!part){const tx=c.filter(x=>!PO_RE.test(x)&&!isNum(x)&&!/^\d{1,2}-[A-Za-z]{3}-\d{2,4}$/.test(x));tx.sort((a,b)=>letters(b)-letters(a));part=tx[0]||"";}
+    if(!isNaN(qty))rows.push({po,part,qty,k:partKey(part)});
+  }
+  return rows;
+}
+
+function parseShip(text){
+  const lines=text.split(/\r?\n/);
+  const out=[];let fac=null,invFirst=null;const pend=[];
+  for(const l of lines){
+    const inv=l.match(/\bF(\d)DAE\d{6}/);
+    if(inv){
+      if(invFirst===null)invFirst=out.length===0;
+      if(!invFirst){for(const x of pend)x.fac="F"+inv[1];pend.length=0;}
+      fac="F"+inv[1];continue;
+    }
+    let m=l.match(/(F\d[A-Z]{2,4}\d{6}-\d{3}|\bNCV\b)\s+([\d,]+)\s+(.+)/);
+    let rec=null;
+    if(m&&isNum(m[2]))rec={po:m[1],qty:num(m[2]),part:m[3].trim()};
+    else if(PO_RE.test(l)){
+      const c=cells(l),po=l.match(PO_RE)[0];
+      const ns=c.filter((x,i)=>isNum(x)&&!(i===0&&num(x)<1000&&c.length>3));
+      const tx=c.filter(x=>!PO_RE.test(x)&&!isNum(x));tx.sort((a,b)=>letters(b)-letters(a));
+      if(ns.length)rec={po,qty:num(ns[0]),part:tx[0]||""};
+    }
+    if(!rec)continue;
+    rec.raw=l.trim();rec.k=partKey(rec.part);
+    rec.fac=invFirst?fac:null;if(!invFirst)pend.push(rec);
+    out.push(rec);
+  }
+  return out;
+}
+
+let state;
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.ships)return s;}catch(e){}return JSON.parse(JSON.stringify(SAMPLE));}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+
+function drawInputs(){
+  $("poText").value=state.po;
+  $("ships").innerHTML=state.ships.map((s,i)=>`<div class="panel"><div class="shiphead"><h3 style="flex:none">${i+2}.</h3><input id="sl${i}" data-i="${i}" class="sl" value="${esc(s.label)}" aria-label="출하 이름"><button class="x" data-del="${i}" aria-label="이 출하 삭제">삭제</button></div><textarea id="st${i}" data-i="${i}" class="st" spellcheck="false" aria-label="인보이스 내용" placeholder="인보이스 PDF 텍스트나 엑셀 행(PO, 품목, 수량)을 붙여넣으세요">${esc(s.text)}</textarea></div>`).join("");
+}
+
+let last={rows:[],ships:[]};
+function compute(){
+  const pos=parsePO(state.po);
+  const ships=state.ships.map(s=>({label:s.label||"출하",lines:parseShip(s.text)}));
+  const rows=pos.map(p=>({...p,sh:ships.map(()=>0)}));
+  const unmatched=[],facWarn=[];
+  ships.forEach((s,si)=>s.lines.forEach(L=>{
+    if(L.po==="NCV"){unmatched.push(`[${s.label}] 무상(NCV): ${L.raw}`);return;}
+    const c=rows.filter(r=>r.po===L.po);
+    let hit=c.filter(r=>r.k.base===L.k.base&&r.k.color===L.k.color);
+    if(hit.length!==1)hit=c.filter(r=>r.k.base===L.k.base);
+    if(hit.length!==1&&c.length===1&&!c[0].part)hit=c;
+    if(hit.length!==1){unmatched.push(`[${s.label}] ${L.raw}`);return;}
+    hit[0].sh[si]+=L.qty;
+    if(L.fac&&L.po.slice(0,2)!==L.fac)facWarn.push(`[${s.label}] ${L.po} (${L.part}) 이 ${L.fac} 인보이스에 들어 있습니다.`);
+  }));
+  rows.forEach(r=>{r.shipped=r.sh.reduce((a,b)=>a+b,0);r.rem=r.qty-r.shipped;});
+  rows.sort((a,b)=>a.part.localeCompare(b.part)||a.po.localeCompare(b.po));
+  last={rows,ships,unmatched,facWarn};
+  drawOut();checkReq();
+}
+
+function drawOut(){
+  const{rows,ships,unmatched,facWarn}=last;
+  const T=k=>rows.reduce((a,r)=>a+r[k],0);
+  const over=rows.filter(r=>r.rem<0);
+  $("figs").innerHTML=[["Open Bal.",T("qty")],["출하 합계",T("shipped")],["잔량",T("rem")],["초과 출하",over.length,over.length?"warn":""]].map(([l,v,c])=>`<div class="fig1 ${c||""}"><b>${l==="초과 출하"?v+"건":esc(fmt(v))}</b><span>${l}</span></div>`).join("");
+  if(!rows.length){$("tbl").innerHTML=`<tr><td class="l">PO 목록에서 PO 번호를 찾지 못했습니다. PO 번호(F1DTP260105-001 형식)와 수량이 있는 행을 붙여넣어 주세요.</td></tr>`;}
+  else{
+    const multi=new Set(rows.map(r=>r.part)).size>1;
+    let h=`<thead><tr><th>PO No.</th><th>Open Bal.</th>${ships.map(s=>`<th>${esc(s.label)}</th>`).join("")}<th>Remain Q'ty</th></tr></thead><tbody>`;
+    let cur=null;
+    for(const r of rows){
+      if(r.part!==cur){cur=r.part;h+=`<tr class="grp"><td colspan="${ships.length+3}">${esc(r.part||"(품목 없음)")}</td></tr>`;}
+      const pct=r.qty>0?Math.max(0,Math.min(100,r.rem/r.qty*100)):0;
+      h+=`<tr><td class="po">${esc(r.po)}</td><td>${fmt(r.qty)}</td>${r.sh.map(v=>`<td>${fmt(v)}</td>`).join("")}<td class="${r.rem<0?"over":""}">${r.rem<0?"-"+Math.abs(r.rem).toLocaleString("en-US"):fmt(r.rem)}<div class="bar" aria-hidden="true"><i style="width:${pct}%"></i></div></td></tr>`;
+    }
+    h+=`<tr class="tot"><td>Total</td><td>${fmt(T("qty"))}</td>${ships.map((_,i)=>`<td>${fmt(rows.reduce((a,r)=>a+r.sh[i],0))}</td>`).join("")}<td>${fmt(T("rem"))}</td></tr></tbody>`;
+    $("tbl").innerHTML=h;
+  }
+  let w="";
+  if(over.length)w+=`<div class="msg bad">초과 출하: ${over.map(r=>`${esc(r.po)} ${esc(r.part)} ${Math.abs(r.rem).toLocaleString("en-US")}`).join(", ")}. PO 수량보다 많이 나갔습니다.</div>`;
+  for(const f of facWarn)w+=`<div class="msg bad">공장 불일치: ${esc(f)}</div>`;
+  if(unmatched.length)w+=`<div class="msg info">PO 목록에 없는 인보이스 줄 ${unmatched.length}건은 계산에서 빠졌습니다. 아래 목록에서 확인하세요.</div>`;
+  $("warns").innerHTML=w;
+  $("unm").style.display=unmatched.length?"":"none";
+  $("unmList").innerHTML=unmatched.map(u=>`<li>${esc(u)}</li>`).join("");
+}
+
+function checkReq(){
+  const p=$("rqPart").value.trim(),q=num($("rqQty").value||0);
+  if(!p||!q){$("rqOut").innerHTML="";return;}
+  const k=partKey(p);
+  const rs=last.rows.filter(r=>r.k.base===k.base&&(!k.color||r.k.color===k.color)&&r.rem>0).sort((a,b)=>a.po.slice(5).localeCompare(b.po.slice(5)));
+  const tot=rs.reduce((a,r)=>a+r.rem,0);
+  if(!rs.length){$("rqOut").innerHTML=`<div class="msg bad">이 품목의 남은 PO 잔량이 없습니다.</div>`;return;}
+  let left=q;const al=[];
+  for(const r of rs){if(left<=0)break;const t=Math.min(left,r.rem);al.push(`${esc(r.po)} ${t.toLocaleString("en-US")}`);left-=t;}
+  $("rqOut").innerHTML=left>0
+    ?`<div class="msg bad">부족합니다. 요청 ${q.toLocaleString("en-US")} / 남은 PO 잔량 ${tot.toLocaleString("en-US")} (부족 ${left.toLocaleString("en-US")}). 신규 PO가 필요합니다.</div>`
+    :`<div class="msg good">충당 가능합니다. 오래된 PO부터: ${al.join(", ")}</div>`;
+}
+
+function tableTSV(){
+  const{rows,ships}=last;
+  const head=["PO No.","Item","Open Bal.",...ships.map(s=>s.label),"Remain Q'ty"];
+  const body=rows.map(r=>[r.po,r.part,r.qty,...r.sh,r.rem].join("\t"));
+  return [head.join("\t"),...body].join("\n");
+}
+function tableHTML(){
+  const{rows,ships}=last;
+  const td='style="border:1px solid #999;padding:3px 8px;text-align:right"',tl='style="border:1px solid #999;padding:3px 8px;text-align:left"',th='style="border:1px solid #999;padding:3px 8px;background:#dfe3f7"';
+  const T=k=>rows.reduce((a,r)=>a+r[k],0);
+  let h=`<p>Please see the balance information below.</p><table style="border-collapse:collapse;font-family:Calibri,Arial;font-size:10pt"><tr><th ${th}>PO No.</th><th ${th}>Item</th><th ${th}>Open Bal.</th>${ships.map(s=>`<th ${th}>${esc(s.label)}</th>`).join("")}<th ${th}>Remain Q'ty</th></tr>`;
+  for(const r of rows)h+=`<tr><td ${tl}>${esc(r.po)}</td><td ${tl}>${esc(r.part)}</td><td ${td}>${fmt(r.qty)}</td>${r.sh.map(v=>`<td ${td}>${fmt(v)}</td>`).join("")}<td ${td}>${fmt(r.rem)}</td></tr>`;
+  h+=`<tr><td ${tl}><b>Total</b></td><td ${tl}></td><td ${td}><b>${fmt(T("qty"))}</b></td>${ships.map((_,i)=>`<td ${td}><b>${fmt(rows.reduce((a,r)=>a+r.sh[i],0))}</b></td>`).join("")}<td ${td}><b>${fmt(T("rem"))}</b></td></tr></table>`;
+  return h;
+}
+function toast(t){$("toast").textContent=t;setTimeout(()=>{$("toast").textContent=""},2500);}
+async function copy(html){
+  const tsv=tableTSV();
+  try{
+    if(html&&window.ClipboardItem){await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([tableHTML()],{type:"text/html"}),"text/plain":new Blob([tsv],{type:"text/plain"})})]);toast("복사했습니다. 메일 본문에 붙여넣으세요.");return;}
+    await navigator.clipboard.writeText(tsv);toast("복사했습니다.");
+  }catch(e){toast("복사가 막혔습니다. 표를 드래그해서 복사해 주세요.");}
+}
+
+let tm;
+function changed(){clearTimeout(tm);tm=setTimeout(()=>{save();compute();},150);}
+$("poText").addEventListener("input",e=>{state.po=e.target.value;changed();});
+$("ships").addEventListener("input",e=>{const i=+e.target.dataset.i;if(isNaN(i))return;if(e.target.classList.contains("sl"))state.ships[i].label=e.target.value;else state.ships[i].text=e.target.value;changed();});
+$("ships").addEventListener("click",e=>{const d=e.target.dataset.del;if(d===undefined)return;state.ships.splice(+d,1);drawInputs();save();compute();});
+$("addShip").addEventListener("click",()=>{state.ships.push({label:"AIR ETD ",text:""});drawInputs();save();compute();$("sl"+(state.ships.length-1)).focus();});
+$("reset").addEventListener("click",()=>{state=JSON.parse(JSON.stringify(SAMPLE));drawInputs();save();compute();});
+$("copyMail").addEventListener("click",()=>copy(true));
+$("copyTsv").addEventListener("click",()=>copy(false));
+$("rqPart").addEventListener("input",checkReq);
+$("rqQty").addEventListener("input",checkReq);
+
+state=load();drawInputs();compute();
+}
+</script>
+</body>
+</html>
