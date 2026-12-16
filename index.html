@@ -4,164 +4,191 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>거래처별 품목 정리</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+  /* 원칙: 색은 의미에만 쓴다 — 빨강=인상, 파랑=인하. 그 외 선택·강조는 잉크(검정 계열)로. */
   :root{
-    --bg:#eef0f5; --panel:#fff; --line:#e1e4ec; --line2:#eef0f4; --text:#1b2230; --muted:#626b7a; --faint:#8b93a1;
-    --accent:#4b5fd6; --accent-bg:#eceffd; --accent-2:#dfe3fb;
-    --up:#d63b3c; --down:#2271cf; --neutral:#a7aebb; --row-hover:#f6f7fc; --zebra:#fafbfd;
-    --radius:12px; --shadow:0 1px 2px rgba(20,30,60,.05),0 2px 8px rgba(20,30,60,.04);
+    --bg:#f3f4f6; --panel:#fff; --line:#dcdfe5; --line2:#eceef1;
+    --ink:#15171c; --ink2:#454b56; --ink3:#666d79;
+    --sel:#eceef2; --hover:#f6f7f9; --focus:#15171c;
+    --up:#c4291f; --up-bg:#fdeceb; --down:#1856b8; --down-bg:#e9f0fb; --neutral:#b3b9c3;
+    --r:8px;
+    --sans:"IBM Plex Sans KR","Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;
+    --mono:"IBM Plex Mono","D2Coding",Consolas,monospace;
   }
   *{box-sizing:border-box}
   html,body{height:100%;margin:0}
-  body{font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;font-size:14px;line-height:1.45;color:var(--text);background:var(--bg);
-       display:flex;flex-direction:column}
+  body{font-family:var(--sans);font-size:15px;line-height:1.55;color:var(--ink);background:var(--bg);
+       display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
+  .num,td.num,.kpi .v,.cnt,.badge{font-variant-numeric:tabular-nums}
+  :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 
   /* ---------- header + tabs ---------- */
-  header{display:flex;align-items:center;gap:28px;padding:0 24px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
-  header h1{font-size:19px;margin:0;font-weight:800;letter-spacing:-.3px;white-space:nowrap;padding:14px 0}
-  header h1 .bar{color:var(--accent);margin:0 8px;font-weight:400}
-  header h1 .yr{color:var(--muted);font-weight:600}
-  nav.tabs{display:flex;gap:4px;align-self:stretch}
-  nav.tabs button{border:0;border-radius:0;background:none;padding:0 16px;font-size:14.5px;font-weight:600;color:var(--muted);
-       border-bottom:3px solid transparent;display:flex;align-items:center;gap:7px}
-  nav.tabs button:hover{color:var(--text);border-color:var(--line)}
-  nav.tabs button.on{color:var(--accent);border-bottom-color:var(--accent)}
-  nav.tabs .badge{font-size:11.5px;font-weight:600;background:var(--line2);color:var(--muted);padding:1px 7px;border-radius:999px;font-variant-numeric:tabular-nums}
-  nav.tabs button.on .badge{background:var(--accent-bg);color:var(--accent)}
-  header .meta{margin-left:auto;color:var(--faint);font-size:12px;white-space:nowrap}
+  header{display:flex;align-items:stretch;gap:36px;padding:0 28px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
+  header h1{font-size:18px;margin:0;font-weight:700;letter-spacing:-.2px;white-space:nowrap;align-self:center}
+  nav.tabs{display:flex;gap:2px}
+  nav.tabs button{border:0;border-radius:0;background:none;padding:16px 14px 13px;font-size:15px;font-weight:500;color:var(--ink3);
+       border-bottom:3px solid transparent;display:flex;align-items:center;gap:8px}
+  nav.tabs button:hover{color:var(--ink);border-bottom-color:var(--line)}
+  nav.tabs button.on{color:var(--ink);font-weight:700;border-bottom-color:var(--ink)}
+  nav.tabs .badge{font-size:12.5px;font-weight:500;color:var(--ink3)}
+  nav.tabs button.on .badge{color:var(--ink2)}
+  header .meta{margin-left:auto;color:var(--ink3);font-size:13px;white-space:nowrap;align-self:center}
 
   .tab{flex:1;min-height:0;display:none}
   .tab.on{display:flex}
 
   /* ---------- common controls ---------- */
-  input[type=search],select{font:inherit;font-size:13.5px;padding:8px 11px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--text);min-width:0}
-  input[type=search]:focus,select:focus{outline:3px solid var(--accent-2);border-color:var(--accent)}
-  button{font:inherit;font-size:13.5px;padding:8px 13px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;color:var(--text)}
-  button:hover{border-color:var(--accent);color:var(--accent)}
-  label.chk{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:13px;cursor:pointer;user-select:none;white-space:nowrap}
-  .seg{display:inline-flex;background:var(--line2);border-radius:9px;padding:3px;gap:2px}
-  .seg button{border:0;background:none;padding:5px 12px;border-radius:7px;font-size:13px;color:var(--muted);font-weight:600}
-  .seg button.on{background:#fff;color:var(--accent);box-shadow:0 1px 2px rgba(0,0,0,.08)}
-  .muted{color:var(--faint);font-size:12px}
+  input[type=search],select{font:inherit;font-size:14px;height:38px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);min-width:0}
+  select{padding-right:8px}
+  input[type=search]::placeholder{color:#8a909b}
+  input[type=search]:hover,select:hover{border-color:#b9bec7}
+  input[type=search]:focus,select:focus{outline:2px solid var(--focus);outline-offset:-1px;border-color:var(--focus)}
+  button{font:inherit;font-size:14px;height:38px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer;color:var(--ink);font-weight:500}
+  button:hover{border-color:var(--ink);}
+  label.chk{display:flex;gap:7px;align-items:center;color:var(--ink2);font-size:14px;cursor:pointer;user-select:none;white-space:nowrap}
+  label.chk input{width:16px;height:16px;margin:0;accent-color:var(--ink)}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;padding:2px;gap:2px;background:#fff}
+  .seg button{border:0;height:32px;padding:0 12px;border-radius:4px;font-size:14px;color:var(--ink2);font-weight:500;background:none}
+  .seg button:hover{background:var(--hover);color:var(--ink)}
+  .seg button.on{background:var(--ink);color:#fff}
+  .muted{color:var(--ink3);font-size:13px}
   .up{color:var(--up)} .down{color:var(--down)}
-  mark{background:#fff1a8;padding:0;border-radius:2px}
+  mark{background:#ffe680;color:inherit;padding:0 1px;border-radius:2px}
 
   /* ---------- overview ---------- */
-  #t-overview{overflow:auto;flex-direction:column;padding:20px 24px 28px;gap:18px}
-  .ov-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-  .ov-top h2{margin:0;font-size:18px;font-weight:800}
-  .ov-top h2 .bar{color:var(--accent);margin:0 8px;font-weight:400}
-  .ov-top h2 span.s{color:var(--muted);font-weight:600}
+  #t-overview{overflow:auto;flex-direction:column;padding:28px 28px 40px;gap:20px}
+  .ov-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .ov-top h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.3px}
   .ov-top .seg{margin-left:auto}
-  .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
-  .kpi{background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px}
-  .kpi .lb{color:var(--muted);font-size:13px;font-weight:600}
-  .kpi .v{font-size:28px;font-weight:800;letter-spacing:-.5px;margin:4px 0 6px;font-variant-numeric:tabular-nums}
-  .kpi .v small{font-size:14px;font-weight:600;color:var(--muted);margin-left:3px}
-  .pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--line2);color:var(--muted)}
-  .pill.up{background:#fdecec;color:#b42d2e} .pill.down{background:#e8f0fc;color:#1d5fb0}
-  .grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px}
-  .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-  .card{background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 20px;min-width:0}
-  .card h3{margin:0 0 14px;font-size:16px;font-weight:800;display:flex;align-items:baseline;gap:0}
-  .card h3 .bar{color:var(--accent);margin:0 8px;font-weight:400}
-  .card h3 .s{color:var(--muted);font-weight:600;font-size:14.5px}
-  .card h3 .r{margin-left:auto;font-size:12px;font-weight:500;color:var(--faint)}
-  .legend{display:flex;gap:16px;font-size:12.5px;color:var(--muted);margin:-4px 0 8px}
-  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-  svg text{font-family:inherit}
+  .kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+  .kpi{padding:18px 22px 20px;border-left:1px solid var(--line2)}
+  .kpi:first-child{border-left:0}
+  .kpi .lb{color:var(--ink2);font-size:14px;font-weight:500}
+  .kpi .v{font-size:32px;font-weight:700;letter-spacing:-.6px;line-height:1.2;margin:6px 0 8px}
+  .kpi .v small{font-size:15px;font-weight:500;color:var(--ink3);margin-left:4px;letter-spacing:0}
+  .kpi .f{font-size:13px;color:var(--ink3);display:flex;flex-wrap:wrap;gap:4px 10px}
+  .pill{font-weight:600;color:var(--ink2)}
+  .pill.up{color:var(--up)} .pill.down{color:var(--down)}
+  .grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px}
+  .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px 22px;min-width:0}
+  .ch{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 16px}
+  .ch h3{margin:0;font-size:17px;font-weight:700;letter-spacing:-.2px}
+  .ch .s{color:var(--ink3);font-size:14px}
+  .ch .r{margin-left:auto;font-size:13px;color:var(--ink3)}
+  .legend{display:flex;gap:18px;font-size:13.5px;color:var(--ink2);margin:-6px 0 6px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+  svg text{font-family:var(--sans)}
   .chart{position:relative}
-  .tip{position:fixed;pointer-events:none;background:#1b2230;color:#fff;font-size:12.5px;padding:8px 11px;border-radius:8px;
-       box-shadow:0 4px 14px rgba(0,0,0,.18);z-index:50;display:none;line-height:1.55;white-space:nowrap}
+  .tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:13.5px;padding:10px 12px;border-radius:6px;
+       z-index:50;display:none;line-height:1.6;white-space:nowrap;font-variant-numeric:tabular-nums}
   .tip b{font-weight:700}
-  .tip i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
-  .hbar{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:4px 12px;align-items:center}
-  .hbar .row{display:contents;cursor:pointer}
-  .hbar .nm{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .hbar .nm .rk{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--accent);color:var(--accent);font-size:11px;font-weight:700;margin-right:8px}
-  .hbar .track{grid-column:1;height:8px;background:var(--line2);border-radius:4px;overflow:hidden;margin-bottom:8px}
-  .hbar .fill{height:100%;background:var(--accent);border-radius:4px}
-  .hbar .n{grid-row:span 2;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
-  .hbar .row:hover .nm{color:var(--accent)}
+  .tip i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:7px}
+  .hbar{display:flex;flex-direction:column}
+  .hbar .row{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:7px 6px;margin:0 -6px;border-radius:6px;cursor:pointer}
+  .hbar .row:hover{background:var(--hover)}
+  .hbar .rk{color:var(--ink3);font-size:13px;font-variant-numeric:tabular-nums;text-align:right}
+  .hbar .nm{font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hbar .n{font-weight:600;font-variant-numeric:tabular-nums;text-align:right;font-size:14.5px}
+  .hbar .track{grid-column:2/4;height:6px;background:var(--line2);border-radius:3px;overflow:hidden;margin-top:6px}
+  .hbar .fill{height:100%;background:var(--ink2);border-radius:3px}
   .rank{list-style:none;margin:0;padding:0}
-  .rank li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:9px 0;border-bottom:1px solid var(--line2);cursor:pointer}
-  .rank li:last-child{border-bottom:0}
-  .rank li:hover .t{color:var(--accent)}
-  .rank .t{font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .rank .s{font-size:12px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .rank .p{grid-row:span 2;text-align:right;font-weight:800;font-variant-numeric:tabular-nums;align-self:center}
-  .rank .p small{display:block;font-weight:500;font-size:11.5px;color:var(--faint)}
-  .split{display:flex;flex-direction:column;gap:14px}
-  .split .sb{display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px;background:#fff}
+  .rank li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 16px;padding:12px 6px;margin:0 -6px;border-top:1px solid var(--line2);cursor:pointer;border-radius:4px}
+  .rank li:first-child{border-top:0;padding-top:2px}
+  .rank li:hover{background:var(--hover)}
+  .rank .t{font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rank .s{font-size:13px;color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rank .p{text-align:right;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
+  .rank .pv{text-align:right;font-size:13px;color:var(--ink3);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .split{display:flex;flex-direction:column;gap:18px}
+  .split .sb{display:flex;height:10px;border-radius:2px;overflow:hidden;gap:2px;margin-top:8px}
   .split .sb span{display:block;height:100%}
-  .split .lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted);margin-top:6px}
-  .split .lg b{color:var(--text);font-variant-numeric:tabular-nums;margin-left:3px}
-  .split .lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
-  .split .ttl{font-size:13px;font-weight:700;color:var(--muted)}
-  .empty-s{color:var(--faint);padding:20px 0;text-align:center}
+  .split .lg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13.5px;color:var(--ink2);margin-top:8px}
+  .split .lg b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;margin-left:4px}
+  .split .lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+  .split .ttl{font-size:14px;font-weight:600;color:var(--ink)}
+  .empty-s{color:var(--ink3);padding:20px 0;text-align:center}
 
   /* ---------- items tab ---------- */
-  #t-items{padding:16px 24px 20px;gap:16px}
-  aside{width:300px;flex:none;display:flex;flex-direction:column;background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
-  .side-tools{padding:14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:9px}
+  #t-items{padding:20px 28px 24px;gap:20px}
+  aside{width:280px;flex:none;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+  .side-tools{padding:14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
   .side-tools .row{display:flex;gap:6px}
   .side-tools .row select{flex:1}
   #vlist{flex:1;overflow:auto;list-style:none;margin:0;padding:6px}
-  #vlist li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;border-radius:8px}
-  #vlist li:hover{background:var(--row-hover)}
-  #vlist li.on{background:var(--accent-bg);color:var(--accent);font-weight:600}
+  #vlist li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;cursor:pointer;border-radius:6px;font-size:14.5px;border-left:3px solid transparent}
+  #vlist li:hover{background:var(--hover)}
+  #vlist li.on{background:var(--sel);border-left-color:var(--ink);font-weight:600}
   #vlist .vn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #vlist .vc{color:var(--faint);font-size:11.5px;margin-right:7px;font-variant-numeric:tabular-nums;font-weight:400}
-  #vlist .cnt{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;flex:none;background:var(--line2);padding:1px 8px;border-radius:999px;font-weight:500}
-  #vlist li.on .cnt{background:#fff;color:var(--accent)}
-  #vlist li.dim .vn{color:#a3a9b3}
-  .main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden}
-  .head{padding:16px 20px 12px;border-bottom:1px solid var(--line2)}
-  .head h2{margin:0 0 3px;font-size:18px;font-weight:800}
-  .head .sub{color:var(--muted);font-size:13px}
-  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 12px;font-size:12.5px;cursor:pointer;color:var(--text)}
-  .chip b{font-weight:600;color:var(--faint);margin-left:5px;font-variant-numeric:tabular-nums}
-  .chip:hover{border-color:var(--accent)}
-  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
-  .chip.on b{color:#dfe3fb}
-  select.chip{padding:4px 10px;font-size:12.5px}
-  .tools{display:flex;gap:8px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap;background:#fcfcfe}
-  .tools input[type=search]{width:300px}
-  .tools .count{margin-left:auto;color:var(--muted);font-weight:600}
+  #vlist .vc{color:var(--ink3);font-family:var(--mono);font-size:12.5px;margin-right:8px;font-weight:400}
+  #vlist .cnt{color:var(--ink2);font-size:13px;flex:none;font-weight:500}
+  #vlist li.dim .vn{color:#8a909b}
+  .main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+  .head{padding:20px 22px 16px}
+  .head h2{margin:0 0 4px;font-size:21px;font-weight:700;letter-spacing:-.3px}
+  .head .sub{color:var(--ink2);font-size:14px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:0 12px;height:32px;display:inline-flex;align-items:center;font-size:13.5px;cursor:pointer;color:var(--ink)}
+  .chip b{font-weight:400;color:var(--ink3);margin-left:6px;font-variant-numeric:tabular-nums}
+  .chip:hover{border-color:var(--ink)}
+  .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+  .chip.on b{color:#c9cdd4}
+  select.chip{height:32px;font-size:13.5px;border-radius:999px;max-width:220px}
+  .tools{display:flex;gap:8px;align-items:center;padding:12px 22px;border-top:1px solid var(--line2);border-bottom:1px solid var(--line);flex-wrap:wrap;background:#fafbfc}
+  .tools input[type=search]{flex:1 1 260px;max-width:380px}
+  .tools select{max-width:240px}
+  .tools .count{margin-left:auto;color:var(--ink);font-weight:600;font-size:14px;white-space:nowrap}
+  .tools .count .muted{font-weight:400}
   .tablewrap{flex:1;overflow:auto}
-  table{border-collapse:collapse;width:100%}
-  th,td{padding:10px 12px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:middle}
-  th{position:sticky;top:0;background:#f7f8fb;z-index:1;font-weight:700;color:var(--muted);font-size:12.5px;white-space:nowrap;cursor:pointer;user-select:none;border-bottom:1px solid var(--line)}
-  th:hover{color:var(--text)}
-  th.sorted{color:var(--accent)}
-  th.sorted::after{content:" ▾"}
-  th.sorted.asc::after{content:" ▴"}
-  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-  td.code{font-family:Consolas,"D2Coding",monospace;font-size:12.5px;white-space:nowrap;color:#3a4352}
+  table{border-collapse:collapse;width:100%;font-size:14px}
+  th,td{padding:11px 12px;border-bottom:1px solid var(--line2);text-align:left;vertical-align:middle}
+  th:first-child,td:first-child{padding-left:22px}
+  th:last-child,td:last-child{padding-right:22px}
+  th{position:sticky;top:0;background:#fff;z-index:1;font-weight:600;color:var(--ink2);font-size:13px;white-space:nowrap;cursor:pointer;user-select:none;border-bottom:1px solid var(--line)}
+  th:hover{color:var(--ink)}
+  th.sorted{color:var(--ink)}
+  th.sorted::after{content:" ↓";color:var(--ink3)}
+  th.sorted.asc::after{content:" ↑"}
+  td.num,th.num{text-align:right;white-space:nowrap}
+  td.code{font-family:var(--mono);font-size:13px;white-space:nowrap;color:var(--ink2)}
   td.nowrap{white-space:nowrap}
-  td.strong{font-weight:700}
-  tbody tr:nth-child(even of .it){background:var(--zebra)}
+  td.vend{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink2)}
+  td.name{min-width:180px;overflow-wrap:anywhere}
+  td.price{font-weight:600;font-size:14.5px}
+  .cur{font-weight:400;font-size:12.5px;color:var(--ink3);margin-left:5px;display:inline-block;min-width:28px;text-align:left}
   tbody tr.it{cursor:pointer}
-  tbody tr.it:hover{background:var(--row-hover)}
-  tbody tr.it.open{background:var(--accent-bg)}
-  .tag{display:inline-block;padding:2px 8px;border-radius:5px;background:#f0f2f6;color:#4a5361;font-size:12px;white-space:nowrap}
-  .delta{font-size:11.5px;margin-left:6px;font-weight:600}
-  tr.hist > td{background:#f9faff;padding:8px 12px 14px 44px}
-  .hist table{width:auto;min-width:540px;border:1px solid var(--line);border-radius:8px;background:#fff}
-  .hist th{position:static;cursor:default;background:#f3f5f9}
-  .hist td{padding:6px 12px}
+  tbody tr.it:hover{background:var(--hover)}
+  tbody tr.it.open{background:var(--sel)}
+  tbody tr.it.open td{border-bottom-color:transparent}
+  .tag{display:inline-block;max-width:120px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;padding:1px 7px;border-radius:4px;border:1px solid var(--line);color:var(--ink2);font-size:12.5px;white-space:nowrap}
+  .delta{font-size:12.5px;margin-left:6px;font-weight:600;display:inline-block;min-width:50px;text-align:right}
+  tr.hist > td{background:var(--sel);padding:2px 22px 16px 44px}
+  .hist table{width:auto;min-width:560px;border:1px solid var(--line);border-radius:6px;background:#fff;font-size:13.5px}
+  .hist th{position:static;cursor:default;background:#fafbfc;font-size:12.5px}
+  .hist td,.hist th{padding:7px 14px}
+  .hist tr:last-child td{border-bottom:0}
   .more{padding:16px;text-align:center}
-  .empty{padding:60px;text-align:center;color:var(--muted)}
+  .empty{padding:60px;text-align:center;color:var(--ink2)}
 
   /* ---------- changes tab ---------- */
-  #t-changes{padding:16px 24px 20px}
+  #t-changes{padding:20px 28px 24px}
   #t-changes .main{flex:1}
-  .chg-pct{display:inline-block;min-width:68px;text-align:right;font-weight:700;padding:2px 8px;border-radius:6px}
-  .chg-pct.up{background:#fdecec;color:#b42d2e} .chg-pct.down{background:#e8f0fc;color:#1d5fb0}
+  .chg-pct{display:inline-block;min-width:72px;text-align:right;font-weight:600;padding:2px 8px;border-radius:4px}
+  .chg-pct.up{background:var(--up-bg);color:var(--up)} .chg-pct.down{background:var(--down-bg);color:var(--down)}
+  td.cust{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink3);font-size:13.5px}
 
-  @media (max-width:1200px){ .kpis{grid-template-columns:repeat(3,minmax(0,1fr))} .grid2,.grid3{grid-template-columns:1fr} }
-  @media (max-width:800px){ header{flex-wrap:wrap;gap:0 16px} header .meta{display:none} #t-items{flex-direction:column} aside{width:auto;max-height:40vh} .kpis{grid-template-columns:repeat(2,minmax(0,1fr))} }
+  @media (max-width:1200px){ .kpis{grid-template-columns:repeat(3,minmax(0,1fr))} .kpi:nth-child(4){border-left:0} .kpi:nth-child(n+4){border-top:1px solid var(--line2)} .grid2,.grid3{grid-template-columns:1fr} }
+  @media (max-width:800px){
+    header{flex-wrap:wrap;gap:0 16px;padding:0 16px} header h1{padding-top:14px;width:100%} header .meta{display:none}
+    nav.tabs button{padding:12px 10px 10px}
+    #t-overview{padding:20px 16px 32px} #t-items,#t-changes{padding:12px} #t-items{flex-direction:column} aside{width:auto;max-height:40vh}
+    .kpis{grid-template-columns:repeat(2,minmax(0,1fr))} .kpi{border-left:0!important;border-top:1px solid var(--line2)} .kpi:nth-child(-n+2){border-top:0} .kpi:nth-child(even){border-left:1px solid var(--line2)!important}
+    .kpi .v{font-size:26px} .ov-top .seg{margin-left:0;overflow-x:auto;max-width:100%}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
   @media print{
     header nav,aside,.tools,.more,.seg{display:none}
     .tablewrap,#t-overview{overflow:visible}
@@ -184,32 +211,32 @@
 <!-- ========== 개요 ========== -->
 <section class="tab" id="t-overview">
   <div class="ov-top">
-    <h2>단가 현황<span class="bar">|</span><span class="s" id="ovYearLb"></span></h2>
+    <h2 id="ovYearLb"></h2>
     <div class="seg" id="ovYears"></div>
   </div>
   <div class="kpis" id="kpis"></div>
   <div class="grid2">
     <div class="card">
-      <h3>월별 단가 적용<span class="bar">|</span><span class="s">인상 · 인하 · 신규</span><span class="r">막대에 마우스를 올리면 상세 수치</span></h3>
+      <div class="ch"><h3>월별 단가 적용 건수</h3><span class="r">막대에 마우스를 올리면 월별 상세가 보입니다</span></div>
       <div class="legend"><span><i style="background:var(--up)"></i>인상</span><span><i style="background:var(--down)"></i>인하</span><span><i style="background:var(--neutral)"></i>신규 등록</span></div>
       <div class="chart" id="monthly"></div>
     </div>
     <div class="card">
-      <h3>품목 많은 거래처<span class="bar">|</span><span class="s">Top 8</span><span class="r">클릭 시 품목 보기</span></h3>
+      <div class="ch"><h3>품목이 많은 거래처</h3><span class="r">클릭하면 품목 목록으로 이동</span></div>
       <div class="hbar" id="topV"></div>
     </div>
   </div>
   <div class="grid3">
     <div class="card">
-      <h3>인상 폭 큰 품목<span class="bar">|</span><span class="s" id="upLb"></span></h3>
+      <div class="ch"><h3>인상 폭이 큰 품목</h3><span class="s" id="upLb"></span></div>
       <ul class="rank" id="topUp"></ul>
     </div>
     <div class="card">
-      <h3>인하 폭 큰 품목<span class="bar">|</span><span class="s" id="downLb"></span></h3>
+      <div class="ch"><h3>인하 폭이 큰 품목</h3><span class="s" id="downLb"></span></div>
       <ul class="rank" id="topDown"></ul>
     </div>
     <div class="card">
-      <h3>품목 구성<span class="bar">|</span><span class="s">전체 품목 기준</span></h3>
+      <div class="ch"><h3>품목 구성</h3><span class="s">전체 품목 기준</span></div>
       <div class="split" id="mix"></div>
     </div>
   </div>
@@ -219,7 +246,7 @@
 <section class="tab" id="t-items">
   <aside>
     <div class="side-tools">
-      <input type="search" id="vq" placeholder="거래처명 / 코드 검색">
+      <input type="search" id="vq" placeholder="거래처명 또는 코드 검색" aria-label="거래처 검색">
       <div class="row">
         <select id="vsort">
           <option value="cnt">품목 수 많은 순</option>
@@ -228,7 +255,7 @@
           <option value="recent">최근 단가 적용일 순</option>
         </select>
       </div>
-      <label class="chk"><input type="checkbox" id="hideOld"> 사용안함·사용불가 거래처 숨기기</label>
+      <label class="chk"><input type="checkbox" id="hideOld"> 사용 중지 거래처 숨기기</label>
     </div>
     <ul id="vlist"></ul>
   </aside>
@@ -239,10 +266,10 @@
       <div class="chips" id="chips"></div>
     </div>
     <div class="tools">
-      <input type="search" id="q" placeholder="품목코드 / 품목명 / 규격 검색 (공백으로 여러 단어)">
+      <input type="search" id="q" placeholder="품목코드, 품목명, 규격 검색" aria-label="품목 검색" title="공백으로 여러 단어를 함께 검색할 수 있습니다">
       <select id="cur"><option value="">전체 화폐</option></select>
       <select id="cust"><option value="">전체 고객사</option></select>
-      <label class="chk"><input type="checkbox" id="hasMoq"> 포장단위 있는 품목만</label>
+      <label class="chk"><input type="checkbox" id="hasMoq"> 포장단위 등록 품목만</label>
       <button id="csv">CSV 내보내기</button>
       <span class="count" id="count"></span>
     </div>
@@ -261,10 +288,10 @@
   <div class="main">
     <div class="head">
       <h2>단가 변동 내역</h2>
-      <div class="sub">같은 거래처·품목·화폐·고객사 기준으로 직전 단가와 비교한 변동 이력입니다. 행을 클릭하면 해당 품목으로 이동합니다.</div>
+      <div class="sub">거래처, 품목, 화폐, 고객사가 같은 직전 단가와 비교했습니다. 행을 클릭하면 해당 품목으로 이동합니다.</div>
     </div>
     <div class="tools">
-      <input type="search" id="cq" placeholder="거래처 / 품목코드 / 품목명 검색">
+      <input type="search" id="cq" placeholder="거래처, 품목코드, 품목명 검색" aria-label="변동 내역 검색">
       <select id="cyear"></select>
       <div class="seg" id="cdir">
         <button data-d="" class="on">전체</button><button data-d="up">인상</button><button data-d="down">인하</button>
@@ -312,7 +339,7 @@ const $ = id => document.getElementById(id);
 const fmt = p => p == null ? '' : Number(p).toLocaleString('ko-KR', {maximumFractionDigits:4});
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-$('meta').textContent = `원본 ${D.rows.toLocaleString()}행 · 거래처 ${V.length}곳 · 거래처-품목 ${ITEMS.length.toLocaleString()}건 · 생성일 ${D.built}`;
+$('meta').textContent = `${D.built} 기준 · 원본 ${D.rows.toLocaleString()}행`;
 CU.forEach((c, i) => c && $('cur').insertAdjacentHTML('beforeend', `<option value="${i}">${esc(c)}</option>`));
 CS.map((c, i) => [c, i]).filter(x => x[0]).sort((a, b) => a[0].localeCompare(b[0]))
   .forEach(([c, i]) => $('cust').insertAdjacentHTML('beforeend', `<option value="${i}">${esc(c)}</option>`));
@@ -330,7 +357,7 @@ function renderVendors() {
           : s === 'recent' ? (a, b) => b.recent.localeCompare(a.recent) || b.n - a.n
           : (a, b) => b.n - a.n);
   const total = list.reduce((t, v) => t + v.n, 0);
-  let html = `<li data-v="-1" class="${st.v === -1 ? 'on' : ''}"><span class="vn"><b>전체 거래처</b></span><span class="cnt">${total.toLocaleString()}</span></li>`;
+  let html = `<li data-v="-1" class="${st.v === -1 ? 'on' : ''}"><span class="vn">전체 거래처</span><span class="cnt">${total.toLocaleString()}</span></li>`;
   html += list.map(v => `<li data-v="${v.i}" class="${st.v === v.i ? 'on' : ''}${v.old ? ' dim' : ''}" title="${esc(v.name)} (${v.code})">
     <span class="vn"><span class="vc">${esc(v.code)}</span>${esc(v.name)}</span><span class="cnt">${v.n.toLocaleString()}</span></li>`).join('');
   $('vlist').innerHTML = html;
@@ -351,9 +378,8 @@ const COLS = [
   {k:'name', t:'품목명'},
   {k:'spec', t:'규격'},
   {k:'unit', t:'단위'},
-  {k:'moq', t:'포장단위수량', num:true},
+  {k:'moq', t:'포장단위', num:true},
   {k:'price', t:'최근 단가', num:true},
-  {k:'cur', t:'화폐'},
   {k:'date', t:'적용일자'},
   {k:'hist', t:'이력', num:true},
 ];
@@ -427,7 +453,7 @@ function renderMain(resetScroll) {
     $('tb').innerHTML = shown.map(it => rowHtml(it, all, terms, cols.length)).join('');
   }
   $('more').innerHTML = rows.length > st.limit
-    ? `<button id="moreBtn">${st.limit.toLocaleString()} / ${rows.length.toLocaleString()}건 표시 중 · 더 보기</button>` : '';
+    ? `<button id="moreBtn">500건 더 보기 (${st.limit.toLocaleString()} / ${rows.length.toLocaleString()}건 표시 중)</button>` : '';
   if (resetScroll) $('tw').scrollTop = 0;
 }
 function rowHtml(it, all, terms, ncol) {
@@ -439,20 +465,19 @@ function rowHtml(it, all, terms, ncol) {
   }
   const open = st.open.has(id);
   let html = `<tr class="it${open ? ' open' : ''}" data-id="${esc(id)}">
-    ${all ? `<td class="nowrap">${esc(V[it.v][1])}</td>` : ''}
+    ${all ? `<td class="vend" title="${esc(V[it.v][1])}">${esc(V[it.v][1])}</td>` : ''}
     <td class="code">${hl(it.code, terms)}</td>
-    <td>${hl(it.name, terms)}</td>
-    <td>${it.spec ? `<span class="tag">${esc(it.spec)}</span>` : ''}</td>
+    <td class="name">${hl(it.name, terms)}</td>
+    <td>${it.spec ? `<span class="tag" title="${esc(it.spec)}">${esc(it.spec)}</span>` : ''}</td>
     <td class="nowrap">${esc(it.unit)}</td>
     <td class="num">${it.moq == null ? '<span class="muted">-</span>' : fmt(it.moq) + (it.moqUnit && it.moqUnit !== it.unit ? ` <span class="muted">${esc(it.moqUnit)}</span>` : '')}</td>
-    <td class="num">${fmt(it.price)}${delta}</td>
-    <td class="nowrap">${esc(it.cur)}</td>
+    <td class="num price">${fmt(it.price)}<span class="cur">${esc(it.cur)}</span>${delta}</td>
     <td class="nowrap">${esc(it.date)}</td>
-    <td class="num">${it.h.length}</td></tr>`;
+    <td class="num muted">${it.h.length}</td></tr>`;
   if (open) {
     html += `<tr class="hist"><td colspan="${ncol}"><div class="hist"><table>
-      <thead><tr><th>적용일자</th><th class="num">구매단가</th><th>화폐</th><th>고객사</th></tr></thead><tbody>
-      ${it.h.map(h => `<tr><td>${esc(h[0])}</td><td class="num">${fmt(h[1])}</td><td>${esc(CU[h[2]])}</td><td>${esc(CS[h[3]] || '-')}</td></tr>`).join('')}
+      <thead><tr><th>적용일자</th><th class="num">구매단가</th><th>고객사</th></tr></thead><tbody>
+      ${it.h.map(h => `<tr><td class="nowrap">${esc(h[0])}</td><td class="num">${fmt(h[1])}<span class="cur">${esc(CU[h[2]])}</span></td><td>${esc(CS[h[3]] || '-')}</td></tr>`).join('')}
       </tbody></table></div></td></tr>`;
   }
   return html;
@@ -565,14 +590,14 @@ $('ovYears').innerHTML = YEARS.slice(0, 6).map(y => `<button data-y="${y}">${y}<
 $('ovYears').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { ov.year = b.dataset.y; renderOverview(); } });
 
 function pctPill(cur, prev, unitLabel) {
-  if (!prev) return `<span class="pill">전년 ${unitLabel} 없음</span>`;
+  if (!prev) return `<span>전년 ${unitLabel} 없음</span>`;
   const p = (cur - prev) / prev * 100;
-  return `<span class="pill ${p > 0 ? 'up' : p < 0 ? 'down' : ''}">${p > 0 ? '+' : ''}${p.toFixed(1)}% vs 전년</span>`;
+  return `<span class="pill ${p > 0 ? 'up' : p < 0 ? 'down' : ''}">${p > 0 ? '+' : ''}${p.toFixed(1)}%</span><span>전년 대비</span>`;
 }
 function renderOverview() {
   const y = ov.year, py = String(+y - 1);
   document.querySelectorAll('#ovYears button').forEach(b => b.classList.toggle('on', b.dataset.y === y));
-  $('ovYearLb').textContent = y + '년';
+  $('ovYearLb').textContent = y + '년 단가 현황';
   const evY = EV.filter(e => e.date.startsWith(y)), evP = EV.filter(e => e.date.startsWith(py));
   const cnt = (a, k) => a.filter(e => e.kind === k).length;
   const upY = cnt(evY, 'up'), downY = cnt(evY, 'down'), newY = cnt(evY, 'new');
@@ -585,14 +610,14 @@ function renderOverview() {
   const moqN = ITEMS.filter(it => it.moq != null).length;
 
   $('kpis').innerHTML = [
-    {lb:'전체 거래처', v:V.length.toLocaleString(), u:'곳', f:`<span class="pill">사용중 ${activeV}곳</span>`},
-    {lb:'거래처-품목', v:ITEMS.length.toLocaleString(), u:'건', f:`<span class="pill">포장단위 등록 ${(moqN / ITEMS.length * 100).toFixed(0)}%</span>`},
+    {lb:'전체 거래처', v:V.length.toLocaleString(), u:'곳', f:`<span>사용 중 ${activeV}곳</span>`},
+    {lb:'거래처-품목', v:ITEMS.length.toLocaleString(), u:'건', f:`<span>포장단위 등록 ${(moqN / ITEMS.length * 100).toFixed(0)}%</span>`},
     {lb:`${y}년 단가 적용`, v:evY.length.toLocaleString(), u:'건', f:pctPill(evY.length, evP.length, '건수')},
     {lb:`${y}년 단가 변경 거래처`, v:vY.toLocaleString(), u:'곳', f:pctPill(vY, vP, '거래처')},
     {lb:`${y}년 평균 변동률`, v: avg == null ? '-' : (avg > 0 ? '+' : '') + avg.toFixed(1), u: avg == null ? '' : '%',
-     f: `<span class="pill up">인상 ${upY}</span> <span class="pill down">인하 ${downY}</span>` +
-        (avgP != null ? ` <span class="muted">전년 ${avgP > 0 ? '+' : ''}${avgP.toFixed(1)}%</span>` : '')},
-  ].map(k => `<div class="kpi"><div class="lb">${k.lb}</div><div class="v">${k.v}<small>${k.u}</small></div>${k.f}</div>`).join('');
+     f: `<span class="pill up">인상 ${upY.toLocaleString()}</span><span class="pill down">인하 ${downY.toLocaleString()}</span>` +
+        (avgP != null ? `<span>전년 ${avgP > 0 ? '+' : ''}${avgP.toFixed(1)}%</span>` : '')},
+  ].map(k => `<div class="kpi"><div class="lb">${k.lb}</div><div class="v">${k.v}<small>${k.u}</small></div><div class="f">${k.f}</div></div>`).join('');
 
   renderMonthly(evY, y);
 
@@ -600,7 +625,7 @@ function renderOverview() {
   const tv = vInfo.slice().sort((a, b) => b.n - a.n).slice(0, 8);
   const mx = tv[0].n;
   $('topV').innerHTML = tv.map((v, i) => `<div class="row" data-v="${v.i}" title="${esc(v.name)} (${v.code})">
-    <div class="nm"><span class="rk">${i + 1}</span>${esc(v.name)}</div><div class="n">${v.n.toLocaleString()}</div>
+    <span class="rk">${i + 1}</span><span class="nm">${esc(v.name)}</span><span class="n">${v.n.toLocaleString()}</span><span></span>
     <div class="track"><div class="fill" style="width:${(v.n / mx * 100).toFixed(1)}%"></div></div></div>`).join('');
 
   // biggest movers in year (dedupe same item)
@@ -613,10 +638,11 @@ function renderOverview() {
   };
   const rankHtml = list => list.length ? list.map(e => `<li data-v="${e.it.v}" data-c="${esc(e.it.code)}" title="${esc(e.it.name)}">
       <span class="t">${esc(e.it.name)}</span>
-      <span class="p ${e.kind}">${e.pct > 0 ? '+' : ''}${e.pct.toFixed(1)}%<small>${fmt(e.old)} → ${fmt(e.price)} ${esc(CU[e.cur])}</small></span>
-      <span class="s">${esc(V[e.it.v][1])} · ${esc(e.date)}</span></li>`).join('')
+      <span class="p ${e.kind}">${e.pct > 0 ? '+' : ''}${e.pct.toFixed(1)}%</span>
+      <span class="s">${esc(V[e.it.v][1])}, ${esc(e.date)}</span>
+      <span class="pv">${fmt(e.old)} → ${fmt(e.price)} ${esc(CU[e.cur])}</span></li>`).join('')
     : `<li class="empty-s" style="display:block;cursor:default">${y}년 해당 내역 없음</li>`;
-  $('upLb').textContent = `${y}년 Top 5`; $('downLb').textContent = `${y}년 Top 5`;
+  $('upLb').textContent = `${y}년 상위 5개`; $('downLb').textContent = `${y}년 상위 5개`;
   $('topUp').innerHTML = rankHtml(pick('up', 1));
   $('topDown').innerHTML = rankHtml(pick('down', -1));
 }
@@ -638,8 +664,8 @@ function renderMonthly(evY, y) {
   const sy = v => T + ph - v / top * ph;
   let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">`;
   for (let v = 0; v <= top; v += step) {
-    s += `<line x1="${L}" x2="${W - R}" y1="${sy(v)}" y2="${sy(v)}" stroke="${v ? '#eef0f4' : '#cfd4dd'}"/>`;
-    s += `<text x="${L - 8}" y="${sy(v) + 4}" text-anchor="end" font-size="11" fill="#8b93a1">${v.toLocaleString()}</text>`;
+    s += `<line x1="${L}" x2="${W - R}" y1="${sy(v)}" y2="${sy(v)}" stroke="${v ? '#eceef1' : '#b9bec7'}"/>`;
+    s += `<text x="${L - 8}" y="${sy(v) + 4}" text-anchor="end" font-size="12" fill="#666d79">${v.toLocaleString()}</text>`;
   }
   const order = [['down', 'var(--down)'], ['up', 'var(--up)'], ['new', 'var(--neutral)']];
   M.forEach((m, i) => {
@@ -656,8 +682,8 @@ function renderMonthly(evY, y) {
       } else s += `<rect x="${x}" y="${y0 - h}" width="${barW}" height="${h}" fill="${c}"/>`;
       acc += m[k];
     });
-    if (tot[i]) s += `<text x="${x + barW / 2}" y="${sy(tot[i]) - 5}" text-anchor="middle" font-size="11" font-weight="600" fill="#4a5361">${tot[i].toLocaleString()}</text>`;
-    s += `<text x="${L + bw * i + bw / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="#626b7a">${i + 1}월</text>`;
+    if (tot[i]) s += `<text x="${x + barW / 2}" y="${sy(tot[i]) - 5}" text-anchor="middle" font-size="12" font-weight="600" fill="#15171c">${tot[i].toLocaleString()}</text>`;
+    s += `<text x="${L + bw * i + bw / 2}" y="${H - 8}" text-anchor="middle" font-size="13" fill="#454b56">${i + 1}월</text>`;
     s += `<rect class="hit" data-m="${i}" x="${L + bw * i}" y="${T}" width="${bw}" height="${ph}" fill="transparent"/>`;
   });
   s += '</svg>';
@@ -676,7 +702,7 @@ function renderMonthly(evY, y) {
 
 // composition bars (static: all items)
 (function renderMix() {
-  const COLORS = ['#4b5fd6', '#f47230', '#00a888', '#f2a600', '#a7aebb'];
+  const COLORS = ['#2b3038', '#6b727e', '#a2a8b2', '#c9cdd4', '#e3e5e9'];
   const block = (ttl, entries) => {
     const total = entries.reduce((t, e) => t + e[1], 0);
     let ents = entries.sort((a, b) => b[1] - a[1]);
@@ -701,7 +727,7 @@ CU.forEach((c, i) => c && $('ccur').insertAdjacentHTML('beforeend', `<option val
 const CCOLS = [
   {k:'date', t:'적용일자'}, {k:'vendor', t:'거래처'}, {k:'code', t:'품목코드'}, {k:'name', t:'품목명'},
   {k:'spec', t:'규격'}, {k:'old', t:'이전 단가', num:true}, {k:'price', t:'변경 단가', num:true},
-  {k:'pct', t:'변동률', num:true}, {k:'cur', t:'화폐'}, {k:'cust', t:'고객사'},
+  {k:'pct', t:'변동률', num:true}, {k:'cust', t:'고객사'},
 ];
 function cRows() {
   const terms = $('cq').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -720,17 +746,17 @@ function renderChanges(resetScroll) {
   $('cthr').innerHTML = CCOLS.map(c => `<th data-k="${c.k}" class="${c.num ? 'num' : ''}${cs.sort === c.k ? ' sorted' + (cs.asc ? ' asc' : '') : ''}">${c.t}</th>`).join('');
   const terms = $('cq').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const up = rows.filter(e => e.kind === 'up').length;
-  $('ccount').innerHTML = `${rows.length.toLocaleString()}건 <span class="muted">(인상 ${up.toLocaleString()} · 인하 ${(rows.length - up).toLocaleString()})</span>`;
+  $('ccount').innerHTML = `${rows.length.toLocaleString()}건 <span class="muted">인상 <span class="up">${up.toLocaleString()}</span>, 인하 <span class="down">${(rows.length - up).toLocaleString()}</span></span>`;
   $('ctb').innerHTML = rows.length ? rows.slice(0, cs.limit).map(e => `<tr class="it" data-v="${e.it.v}" data-c="${esc(e.it.code)}">
-    <td class="nowrap">${esc(e.date)}</td><td class="nowrap">${hl(V[e.it.v][1], terms)}</td>
-    <td class="code">${hl(e.it.code, terms)}</td><td>${hl(e.it.name, terms)}</td>
+    <td class="nowrap">${esc(e.date)}</td><td class="vend" title="${esc(V[e.it.v][1])}">${hl(V[e.it.v][1], terms)}</td>
+    <td class="code">${hl(e.it.code, terms)}</td><td class="name">${hl(e.it.name, terms)}</td>
     <td>${e.it.spec ? `<span class="tag">${esc(e.it.spec)}</span>` : ''}</td>
-    <td class="num">${fmt(e.old)}</td><td class="num strong">${fmt(e.price)}</td>
+    <td class="num">${fmt(e.old)}</td><td class="num price">${fmt(e.price)}<span class="cur">${esc(CU[e.cur])}</span></td>
     <td class="num"><span class="chg-pct ${e.kind}">${e.kind === 'up' ? '▲' : '▼'} ${Math.abs(e.pct).toFixed(1)}%</span></td>
-    <td class="nowrap">${esc(CU[e.cur])}</td><td class="nowrap muted">${esc(CS[e.cust] || '-')}</td></tr>`).join('')
+    <td class="cust" title="${esc(CS[e.cust] || '')}">${esc(CS[e.cust] || '-')}</td></tr>`).join('')
     : `<tr><td colspan="${CCOLS.length}"><div class="empty">조건에 맞는 변동 내역이 없습니다.</div></td></tr>`;
   $('cmore').innerHTML = rows.length > cs.limit
-    ? `<button id="cmoreBtn">${cs.limit.toLocaleString()} / ${rows.length.toLocaleString()}건 표시 중 · 더 보기</button>` : '';
+    ? `<button id="cmoreBtn">500건 더 보기 (${cs.limit.toLocaleString()} / ${rows.length.toLocaleString()}건 표시 중)</button>` : '';
   if (resetScroll) $('ctw').scrollTop = 0;
 }
 $('cdir').addEventListener('click', e => {
